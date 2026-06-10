@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Voca Code Search</title>
+  <style>
+    body{font:15px system-ui;max-width:900px;margin:40px auto;padding:0 18px;color:#202124}
+    input,button{padding:10px;margin:4px;border:1px solid #bbb;border-radius:6px}
+    input[type=text]{width:55%}button{cursor:pointer;background:#165dff;color:white}
+    pre{white-space:pre-wrap;background:#f5f6f7;padding:12px;border-radius:6px}
+    .item{border-bottom:1px solid #ddd;padding:12px 0}.muted{color:#666}
+  </style>
+</head>
+<body>
+  <h1>Voca Code Search</h1>
+  <section id="login">
+    <input id="username" placeholder="账号" value="admin">
+    <input id="password" type="password" placeholder="密码">
+    <button onclick="login()">登录</button>
+  </section>
+  <section>
+    <input id="query" type="text" placeholder="搜索代码，例如 authenticate">
+    <input id="repository" placeholder="仓库（可选）">
+    <button onclick="search()">搜索</button>
+  </section>
+  <p id="message" class="muted"></p>
+  <main id="results"></main>
+  <script>
+    let token=localStorage.getItem("token")||"";
+    async function login(){
+      const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({username:username.value,password:password.value})});
+      const d=await r.json(); if(!r.ok)return message.textContent=d.detail;
+      token=d.token;localStorage.setItem("token",token);message.textContent="登录成功";
+    }
+    async function search(){
+      const p=new URLSearchParams({q:query.value});
+      if(repository.value)p.set("repository",repository.value);
+      const r=await fetch("/api/search?"+p,{headers:{Authorization:"Bearer "+token}});
+      const d=await r.json();if(!r.ok)return message.textContent=d.detail;
+      message.textContent=`找到 ${d.items.length} 条结果${d.cached?"（缓存）":""}`;
+      results.innerHTML=d.items.map(x=>`<article class="item"><b>${esc(x.repository)} / ${esc(x.path)}</b>
+        <span class="muted"> ${esc(x.language)}</span><pre>${esc(x.snippet)}</pre></article>`).join("");
+    }
+    function esc(v){const e=document.createElement("div");e.textContent=v??"";return e.innerHTML}
+  </script>
+</body>
+</html>
+
